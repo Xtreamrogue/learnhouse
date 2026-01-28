@@ -13,6 +13,8 @@ from src.services.courses.activities.activities import (
 )
 from src.security.auth import get_current_user
 from src.services.courses.activities.pdf import create_documentpdf_activity
+from src.services.courses.activities.html import create_html_activity
+from src.services.courses.activities.zip import create_zip_activity
 from src.services.courses.activities.video import (
     ExternalVideo,
     create_external_video_activity,
@@ -162,3 +164,35 @@ async def api_create_documentpdf_activity(
     return await create_documentpdf_activity(
         request, name, chapter_id, current_user, db_session, pdf_file
     )
+
+
+# ============================================================================
+# HTML & ZIP Activity Endpoints
+# ============================================================================
+
+@router.post("/html", status_code=201)
+async def upload_html_activity(
+    name: str = Form(...),
+    chapter_id: int = Form(...),
+    html_file: UploadFile = Form(...),
+    details: str = Form("{}"),
+    request: Request = None,
+    db_session = Depends(get_db_session),
+    current_user = Depends(get_current_user),
+):
+    import json
+    return await create_html_activity(name, chapter_id, html_file, json.loads(details) if details else {}, db_session, current_user.id)
+
+
+@router.post("/zip", status_code=201)
+async def upload_zip_activity(
+    name: str = Form(...),
+    chapter_id: int = Form(...),
+    zip_file: UploadFile = Form(...),
+    details: str = Form("{}"),
+    request: Request = None,
+    db_session = Depends(get_db_session),
+    current_user = Depends(get_current_user),
+):
+    import json
+    return await create_zip_activity(name, chapter_id, zip_file, json.loads(details) if details else {}, db_session, current_user.id)

@@ -1,0 +1,296 @@
+from typing import List
+from fastapi import APIRouter, Depends, UploadFile, Form, Request
+from src.db.courses.activities import ActivityCreate, ActivityRead, ActivityUpdate
+from src.db.users import PublicUser
+from src.core.events.database import get_db_session
+from src.services.courses.activities.activities import (
+from src.services.courses.activities.html import create_html_activity
+from src.services.courses.activities.zip import create_zip_activity
+from src.services.courses.activities.uploads.htmls import get_html_file_path
+from src.services.courses.activities.uploads.zips import get_zip_file_path
+    create_activity,
+    get_activity,
+    get_activities,
+    get_activityby_id,
+    update_activity,
+    delete_activity,
+)
+from src.security.auth import get_current_user
+from src.services.courses.activities.pdf import create_documentpdf_activity
+from src.services.courses.activities.html import create_html_activity
+from src.services.courses.activities.zip import create_zip_activity
+from src.services.courses.activities.uploads.htmls import get_html_file_path
+from src.services.courses.activities.uploads.zips import get_zip_file_path
+from src.services.courses.activities.video import (
+from src.services.courses.activities.html import create_html_activity
+from src.services.courses.activities.zip import create_zip_activity
+from src.services.courses.activities.uploads.htmls import get_html_file_path
+from src.services.courses.activities.uploads.zips import get_zip_file_path
+    ExternalVideo,
+    create_external_video_activity,
+    create_video_activity,
+)
+
+router = APIRouter()
+
+
+@router.post("/")
+async def api_create_activity(
+    request: Request,
+    activity_object: ActivityCreate,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session=Depends(get_db_session),
+) -> ActivityRead:
+    """
+    Create new activity
+    """
+    return await create_activity(request, activity_object, current_user, db_session)
+
+
+@router.get("/{activity_uuid}")
+async def api_get_activity(
+    request: Request,
+    activity_uuid: str,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session=Depends(get_db_session),
+) -> ActivityRead:
+    """
+    Get single activity by activity_id
+    """
+    return await get_activity(
+        request, activity_uuid, current_user=current_user, db_session=db_session
+    )
+
+@router.get("/id/{activity_id}")
+async def api_get_activityby_id(
+    request: Request,
+    activity_id: str,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session=Depends(get_db_session),
+) -> ActivityRead:
+    """
+    Get single activity by activity_id
+    """
+    return await get_activityby_id(
+        request, activity_id, current_user=current_user, db_session=db_session
+    )
+            
+@router.get("/chapter/{chapter_id}")
+async def api_get_chapter_activities(
+    request: Request,
+    chapter_id: int,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session=Depends(get_db_session),
+) -> List[ActivityRead]:
+    """
+    Get Activities for a chapter
+    """
+    return await get_activities(request, chapter_id, current_user, db_session)
+
+
+@router.put("/{activity_uuid}")
+async def api_update_activity(
+    request: Request,
+    activity_object: ActivityUpdate,
+    activity_uuid: str,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session=Depends(get_db_session),
+) -> ActivityRead:
+    """
+    Update activity by activity_id
+    """
+    return await update_activity(
+        request, activity_object, activity_uuid, current_user, db_session
+    )
+
+
+@router.delete("/{activity_uuid}")
+async def api_delete_activity(
+    request: Request,
+    activity_uuid: str,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session=Depends(get_db_session),
+):
+    """
+    Delete activity by activity_id
+    """
+    return await delete_activity(request, activity_uuid, current_user, db_session)
+
+
+# Video activity
+
+
+@router.post("/video")
+async def api_create_video_activity(
+    request: Request,
+    name: str = Form(),
+    chapter_id: str = Form(),
+    details: str = Form(default="{}"),
+    current_user: PublicUser = Depends(get_current_user),
+    video_file: UploadFile | None = None,
+    db_session=Depends(get_db_session),
+) -> ActivityRead:
+    """
+    Create new activity
+    """
+    return await create_video_activity(
+        request,
+        name,
+        chapter_id,
+        current_user,
+        db_session,
+        video_file,
+        details,
+    )
+
+
+@router.post("/external_video")
+async def api_create_external_video_activity(
+    request: Request,
+    external_video: ExternalVideo,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session=Depends(get_db_session),
+) -> ActivityRead:
+    """
+    Create new activity
+    """
+    return await create_external_video_activity(
+        request, current_user, external_video, db_session
+    )
+
+
+@router.post("/documentpdf")
+async def api_create_documentpdf_activity(
+    request: Request,
+    name: str = Form(),
+    chapter_id: str = Form(),
+    current_user: PublicUser = Depends(get_current_user),
+    pdf_file: UploadFile | None = None,
+    db_session=Depends(get_db_session),
+) -> ActivityRead:
+    """
+    Create new activity
+    """
+    return await create_documentpdf_activity(
+        request, name, chapter_id, current_user, db_session, pdf_file
+    )
+
+
+# ============================================================================
+# HTML Activity Endpoints
+# ============================================================================
+
+@router.post("/html", status_code=201)
+async def upload_html_activity(
+    name: str = Form(...),
+    chapter_id: int = Form(...),
+    html_file: UploadFile = File(...),
+    details: str = Form("{}"),
+    db_session: AsyncSession = Depends(get_db_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Upload HTML file as activity"""
+    import json
+    details_dict = json.loads(details) if details else {}
+    
+    activity = await create_html_activity(
+        name=name,
+        chapter_id=chapter_id,
+        html_file=html_file,
+        details=details_dict,
+        db_session=db_session,
+        user_id=current_user.id
+    )
+    return activity
+
+
+@router.get("/html/{activity_uuid}/content")
+async def get_html_content(
+    activity_uuid: str,
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    """Serve HTML file content"""
+    from fastapi.responses import FileResponse
+    from sqlmodel import select
+    
+    # Get activity
+    result = await db_session.execute(
+        select(Activity).where(Activity.activity_uuid == activity_uuid)
+    )
+    activity = result.scalar_one_or_none()
+    
+    if not activity:
+        raise HTTPException(status_code=404, detail="Activity not found")
+    
+    file_path = activity.details.get("file_path")
+    if not file_path or not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="HTML file not found")
+    
+    return FileResponse(
+        file_path,
+        media_type="text/html",
+        headers={
+            "Content-Security-Policy": "default-src 'self' 'unsafe-inline' 'unsafe-eval'",
+            "X-Content-Type-Options": "nosniff"
+        }
+    )
+
+
+# ============================================================================
+# ZIP Activity Endpoints
+# ============================================================================
+
+@router.post("/zip", status_code=201)
+async def upload_zip_activity(
+    name: str = Form(...),
+    chapter_id: int = Form(...),
+    zip_file: UploadFile = File(...),
+    details: str = Form("{}"),
+    db_session: AsyncSession = Depends(get_db_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Upload ZIP file as activity"""
+    import json
+    details_dict = json.loads(details) if details else {}
+    
+    activity = await create_zip_activity(
+        name=name,
+        chapter_id=chapter_id,
+        zip_file=zip_file,
+        details=details_dict,
+        db_session=db_session,
+        user_id=current_user.id
+    )
+    return activity
+
+
+@router.get("/zip/{activity_uuid}/download")
+async def download_zip_file(
+    activity_uuid: str,
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    """Download ZIP file"""
+    from fastapi.responses import FileResponse
+    from sqlmodel import select
+    
+    # Get activity
+    result = await db_session.execute(
+        select(Activity).where(Activity.activity_uuid == activity_uuid)
+    )
+    activity = result.scalar_one_or_none()
+    
+    if not activity:
+        raise HTTPException(status_code=404, detail="Activity not found")
+    
+    file_path = activity.details.get("file_path")
+    filename = activity.details.get("filename", "download.zip")
+    
+    if not file_path or not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="ZIP file not found")
+    
+    return FileResponse(
+        file_path,
+        media_type="application/zip",
+        filename=filename,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
